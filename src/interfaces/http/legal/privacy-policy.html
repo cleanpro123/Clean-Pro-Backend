@@ -44,7 +44,7 @@
   <div class="wrap">
     <header>
       <h1>Clean Pro — Privacy Policy</h1>
-      <p>Last updated: 5 July 2026</p>
+      <p>Last updated: 3 December 2026</p>
     </header>
 
     <p>Clean Pro ("we", "us", "the app") provides an on-demand laundry service. This
@@ -61,11 +61,14 @@
       <tr><td>Email address</td><td>Account login, one-time passcodes (OTP), and service notifications</td></tr>
       <tr><td>Password</td><td>Account security — stored only as a salted hash (bcrypt), never in plain text</td></tr>
       <tr><td>Phone number (if provided)</td><td>So our agents can contact you about a pickup/delivery</td></tr>
-      <tr><td>Pickup / delivery addresses</td><td>To collect and return your laundry</td></tr>
+      <tr><td>Pickup / delivery addresses and precise coordinates</td><td>To save the pickup location, check that it is in our service area, and direct the assigned delivery agent</td></tr>
       <tr><td>Profile photo / avatar (if you add one)</td><td>To personalise your profile; chosen from your device gallery</td></tr>
       <tr><td>Orders, service requests &amp; reviews</td><td>To fulfil your orders and improve the service</td></tr>
     </table>
-    <p>We do <strong>not</strong> collect precise background GPS location, contacts, or payment card numbers within the app.</p>
+    <p>If you choose <strong>Use current location</strong> and allow location access, the app reads your precise
+      location while you are using it. When you save the pickup address, we store its latitude and longitude with
+      the address on your account. We do not collect location in the background, access your contacts, or collect
+      payment card numbers in the app.</p>
 
     <h2>2. How we use your information</h2>
     <ul>
@@ -84,8 +87,11 @@
       <li><strong>MongoDB Atlas</strong> — secure database hosting for your account and order data.</li>
       <li><strong>Render</strong> — hosting for our backend API.</li>
       <li><strong>Google (Gmail SMTP)</strong> — to deliver one-time passcode and notification emails.</li>
+      <li><strong>Google Maps</strong> — when a Google map preview is available or you open an address in Google Maps,
+        its coordinates or address are sent to Google to show the location.</li>
       <li><strong>Sentry</strong> — crash and error diagnostics (see section 4), configured to avoid sending your personal data.</li>
     </ul>
+    <p>Assigned delivery agents can access the location they need to fulfil your order.</p>
     <p>We may also disclose information if required by law, or to protect the rights, safety, and security of our users and service.</p>
 
     <h2>4. Crash and error reporting</h2>
