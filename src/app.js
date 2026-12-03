@@ -51,6 +51,10 @@ function createApp() {
   const privacyPage = path.join(__dirname, 'interfaces/http/legal/privacy-policy.html');
   app.get(['/privacy', '/privacy.html'], (_req, res) => res.sendFile(privacyPage));
 
+  // Public support page — App Store Connect requires a Support URL.
+  const supportPage = path.join(__dirname, 'interfaces/http/legal/support.html');
+  app.get(['/support', '/support.html'], (_req, res) => res.sendFile(supportPage));
+
   app.use('/api/auth', authRoutes);
   app.use('/api/users', userRoutes);
   app.use('/api/admins', adminRoutes);
