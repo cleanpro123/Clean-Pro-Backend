@@ -2,6 +2,46 @@ const nodemailer = require('nodemailer');
 const env = require('../../config/env');
 const logger = require('../../config/logger');
 
+// Two ways to send:
+//   1. Resend (RESEND_API_KEY set) — plain HTTPS, works on hosts that block
+//      outbound SMTP ports (e.g. Render's free plan). Used in production.
+//   2. SMTP via nodemailer (EMAIL_USER + EMAIL_APP_PASSWORD) — local/dev fallback.
+// With neither configured the message is only logged (dev convenience).
+
+const RESEND_URL = 'https://api.resend.com/emails';
+const SEND_TIMEOUT_MS = 15_000;
+
+class EmailSendError extends Error {
+  constructor(message, cause) {
+    super(message);
+    this.name = 'EmailSendError';
+    this.code = 'EMAIL_SEND_FAILED';
+    this.cause = cause;
+  }
+}
+
+async function sendViaResend({ to, subject, text, html }) {
+  let res;
+  try {
+    res = await fetch(RESEND_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.email.resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from: env.email.from, to: [to], subject, text, html }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw new EmailSendError(`Resend request failed: ${err.message}`, err);
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new EmailSendError(`Resend rejected the email (${res.status}): ${body.message || body.name || 'unknown error'}`);
+  }
+  return { messageId: body.id };
+}
+
 let transporter = null;
 
 function getTransporter() {
@@ -12,21 +52,43 @@ function getTransporter() {
     port: env.email.port,
     secure: env.email.secure,
     auth: { user: env.email.user, pass: env.email.pass },
+    // Fail in seconds (not nodemailer's 2-minute default) if the port is blocked.
+    connectionTimeout: SEND_TIMEOUT_MS,
+    greetingTimeout: SEND_TIMEOUT_MS,
+    socketTimeout: SEND_TIMEOUT_MS,
   });
   return transporter;
 }
 
-async function sendMail({ to, subject, text, html }) {
-  const tx = getTransporter();
-  if (!tx) {
-    // No SMTP configured — log the message instead of failing (dev convenience).
-    logger.warn(
-      { to, subject, text },
-      'Email not configured (EMAIL_USER / EMAIL_APP_PASSWORD missing) — skipping real send'
-    );
-    return { skipped: true };
+async function sendViaSmtp(tx, { to, subject, text, html }) {
+  try {
+    return await tx.sendMail({ from: env.email.from, to, subject, text, html });
+  } catch (err) {
+    throw new EmailSendError(`SMTP send failed: ${err.message}`, err);
   }
-  const info = await tx.sendMail({ from: env.email.from, to, subject, text, html });
+}
+
+async function sendMail({ to, subject, text, html }) {
+  const mail = { to, subject, text, html };
+  let info;
+  try {
+    if (env.email.resendApiKey) {
+      info = await sendViaResend(mail);
+    } else {
+      const tx = getTransporter();
+      if (!tx) {
+        logger.warn(
+          { to, subject, text },
+          'Email not configured (RESEND_API_KEY or EMAIL_USER / EMAIL_APP_PASSWORD missing) — skipping real send'
+        );
+        return { skipped: true };
+      }
+      info = await sendViaSmtp(tx, mail);
+    }
+  } catch (err) {
+    logger.error({ err, to, subject }, 'Email send failed');
+    throw err;
+  }
   logger.info({ to, subject, messageId: info.messageId }, 'Email sent');
   return info;
 }
@@ -47,4 +109,4 @@ function otpEmail(code, ttlMinutes) {
   return { subject, text, html };
 }
 
-module.exports = { sendMail, otpEmail };
+module.exports = { sendMail, otpEmail, EmailSendError };

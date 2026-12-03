@@ -1,6 +1,7 @@
 const AppError = require('../errors/AppError');
 const logger = require('../../config/logger');
 const { captureError } = require('../../config/instrument');
+const env = require('../../config/env');
 
 function notFound(_req, _res, next) {
   next(AppError.notFound('Route not found'));
@@ -28,8 +29,22 @@ function errorHandler(err, req, res, _next) {
       appErr = AppError.unauthorized('Invalid token');
     } else if (err?.name === 'TokenExpiredError') {
       appErr = AppError.unauthorized('Token expired');
+    } else if (err?.code === 'EMAIL_SEND_FAILED') {
+      // OTP / notification email could not be sent (provider down, bad key…).
+      appErr = new AppError(
+        "We couldn't send the verification code right now. Please try again in a few minutes.",
+        503,
+        'EMAIL_SEND_FAILED'
+      );
     } else {
-      appErr = new AppError(err.message || 'Internal Server Error', 500);
+      // Never show raw internals (hostnames, IPs, stack details) to app users
+      // in production; the full error is still logged and sent to Sentry.
+      appErr = new AppError(
+        env.nodeEnv === 'production'
+          ? 'Something went wrong. Please try again.'
+          : err.message || 'Internal Server Error',
+        500
+      );
     }
   }
 

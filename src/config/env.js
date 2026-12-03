@@ -12,9 +12,11 @@ const REQUIRED = [
   'JWT_REFRESH_SECRET',
 ];
 
-// Required so signup OTP email actually sends. If you haven't wired email yet,
-// remove these from the list — but then OTP requests will fail at runtime.
-const REQUIRED_EMAIL = ['EMAIL_USER', 'EMAIL_APP_PASSWORD'];
+// Required so signup OTP email actually sends: either a Resend API key
+// (production — HTTPS, not blocked by hosts that block SMTP ports) or Gmail
+// SMTP credentials (local/dev).
+const hasResend = Boolean(process.env.RESEND_API_KEY);
+const REQUIRED_EMAIL = hasResend ? [] : ['EMAIL_USER', 'EMAIL_APP_PASSWORD'];
 
 function required(name) {
   const val = process.env[name];
@@ -71,7 +73,14 @@ const env = {
     secure: String(optional('EMAIL_SECURE', 'true')) === 'true',
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_APP_PASSWORD,
-    from: optional('EMAIL_FROM', `Clean Pro <${process.env.EMAIL_USER}>`),
+    from: optional(
+      'EMAIL_FROM',
+      // Resend's shared sender works without a verified domain (but only
+      // delivers to the Resend account owner's address) — set EMAIL_FROM to
+      // an address on your verified domain for real customers.
+      hasResend ? 'Clean Pro <onboarding@resend.dev>' : `Clean Pro <${process.env.EMAIL_USER}>`
+    ),
+    resendApiKey: process.env.RESEND_API_KEY,
   },
   otp: {
     length: Number(optional('OTP_LENGTH', 6)),
